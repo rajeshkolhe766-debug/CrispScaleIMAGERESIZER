@@ -133,7 +133,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       canonical.rel = 'canonical';
       document.head.appendChild(canonical);
     }
-    canonical.href = seoConfig.canonicalUrl;
+    try {
+      const canonicalUrl = new URL(seoConfig.canonicalUrl, window.location.origin);
+      if (canonicalUrl.protocol === 'http:' || canonicalUrl.protocol === 'https:') {
+        canonical.href = canonicalUrl.href;
+      } else {
+        canonical.href = window.location.origin + '/';
+      }
+    } catch {
+      canonical.href = window.location.origin + '/';
+    }
   }, [seoConfig]);
 
   useEffect(() => {
