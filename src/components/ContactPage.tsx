@@ -1,17 +1,36 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Mail, MessageSquare, Send } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { submitContactInquiry } from '../services/firestoreService';
 
 interface ContactPageProps {
   onBackHome: () => void;
 }
 
+type InquiryTopic =
+  | 'General Feedback'
+  | 'Preset Request'
+  | 'Bug Report'
+  | 'Privacy Inquiry';
+
 export const ContactPage: React.FC<ContactPageProps> = ({ onBackHome }) => {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [topic, setTopic] = useState('General Feedback');
+  const { user } = useAuth();
+
+  const [name, setName] = useState(user?.displayName || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [topic, setTopic] = useState<InquiryTopic>('General Feedback');
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [savedToCloud, setSavedToCloud] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setName((prev) => prev || user.displayName || '');
+      setEmail((prev) => prev || user.email || '');
+    }
+  }, [user]);
 
   const validate = () => {
     const next: Record<string, string> = {};
@@ -28,19 +47,42 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onBackHome }) => {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      if (user) {
+        await submitContactInquiry(user.uid, {
+          name: name.trim(),
+          topic,
+          message: message.trim(),
+        });
+        setSavedToCloud(true);
+      } else {
+        setSavedToCloud(false);
+      }
+      setSubmitted(true);
+    } catch (err) {
+      setErrors({
+        submit:
+          err instanceof Error
+            ? err.message
+            : 'Unable to submit your inquiry right now.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleResetForm = () => {
-    setName('');
-    setEmail('');
+    setName(user?.displayName || '');
+    setEmail(user?.email || '');
     setTopic('General Feedback');
     setMessage('');
     setErrors({});
     setSubmitted(false);
+    setSavedToCloud(false);
   };
 
   return (
@@ -101,7 +143,13 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onBackHome }) => {
                     Message Received
                   </h2>
                   <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">
-                    Thanks, {name}. Your note regarding <span className="font-semibold text-slate-800 dark:text-slate-200">{topic}</span> has been recorded for review at <span className="font-mono">{email}</span>.
+                    Thanks, {name}. Your note regarding{' '}
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {topic}
+                    </span>{' '}
+                    {savedToCloud
+                      ? 'has been saved to your account inquiries in Firestore.'
+                      : `has been recorded for ${email}.`}
                   </p>
                   <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                     <button
@@ -132,6 +180,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onBackHome }) => {
                     <input
                       id="contact-name"
                       type="text"
+                      maxLength={100}
                       value={name}
                       onChange={(e) => {
                         setName(e.target.value);
@@ -182,7 +231,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onBackHome }) => {
                     <select
                       id="contact-topic"
                       value={topic}
-                      onChange={(e) => setTopic(e.target.value)}
+                      onChange={(e) => setTopic(e.target.value as InquiryTopic)}
                       className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-950 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500"
                     >
                       <option value="General Feedback">General Feedback</option>
@@ -202,6 +251,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onBackHome }) => {
                     <textarea
                       id="contact-message"
                       rows={4}
+                      maxLength={2000}
                       value={message}
                       onChange={(e) => {
                         setMessage(e.target.value);
@@ -217,12 +267,19 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onBackHome }) => {
                     )}
                   </div>
 
+                  {errors.submit && (
+                    <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                      {errors.submit}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                    disabled={submitting}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60"
                   >
                     <Send className="h-4 w-4" />
-                    <span>Send Message</span>
+                    <span>{submitting ? 'Sending...' : 'Send Message'}</span>
                   </button>
                 </form>
               )}

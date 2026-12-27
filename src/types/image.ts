@@ -6,7 +6,7 @@ export type FitMode = 'stretch' | 'crop';
 
 export type PreviewViewMode = 'split' | 'side-by-side' | 'original' | 'output';
 
-export type PageRoute = 'home' | 'about' | 'contact';
+export type PageRoute = 'home' | 'about' | 'contact' | 'admin';
 
 export interface SocialPreset {
   id: string;

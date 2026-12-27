@@ -1,0 +1,420 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'rajeshkolhe766@gmail.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFormat(fmt) {
+      return fmt is string && fmt in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    function isValidFitMode(mode) {
+      return mode is string && mode in ['stretch', 'crop'];
+    }
+
+    function isValidQuality(q) {
+      return (q is int || q is float) && q >= 10 && q <= 100;
+    }
+
+    function isValidDimension(dim) {
+      return (dim is int || dim is float) && dim >= 1 && dim <= 10000;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) ||
+        existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'defaultFormat',
+          'defaultQuality',
+          'totalBytesSaved',
+          'totalImagesOptimized',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'defaultFormat',
+          'defaultQuality',
+          'totalBytesSaved',
+          'totalImagesOptimized',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        isValidFormat(data.defaultFormat) &&
+        isValidQuality(data.defaultQuality) &&
+        (data.totalBytesSaved is int || data.totalBytesSaved is float) && data.totalBytesSaved >= 0 &&
+        (data.totalImagesOptimized is int || data.totalImagesOptimized is float) && data.totalImagesOptimized >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedPreset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'width',
+          'height',
+          'format',
+          'quality',
+          'fitMode',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'width',
+          'height',
+          'format',
+          'quality',
+          'fitMode',
+          'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        isValidDimension(data.width) &&
+        isValidDimension(data.height) &&
+        isValidFormat(data.format) &&
+        isValidQuality(data.quality) &&
+        isValidFitMode(data.fitMode) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOptimizationRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'filename',
+          'originalWidth',
+          'originalHeight',
+          'outputWidth',
+          'outputHeight',
+          'originalSize',
+          'outputSize',
+          'outputFormat',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'filename',
+          'originalWidth',
+          'originalHeight',
+          'outputWidth',
+          'outputHeight',
+          'originalSize',
+          'outputSize',
+          'outputFormat',
+          'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 180 &&
+        isValidDimension(data.originalWidth) &&
+        isValidDimension(data.originalHeight) &&
+        isValidDimension(data.outputWidth) &&
+        isValidDimension(data.outputHeight) &&
+        (data.originalSize is int || data.originalSize is float) && data.originalSize >= 0 &&
+        (data.outputSize is int || data.outputSize is float) && data.outputSize >= 0 &&
+        isValidFormat(data.outputFormat) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserInquiry(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'topic', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'topic', 'message', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.topic is string && data.topic in [
+          'General Feedback',
+          'Preset Request',
+          'Bug Report',
+          'Privacy Inquiry'
+        ] &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGlobalInquiry(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'topic', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'topic', 'message', 'status', 'adminNote', 'createdAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.topic is string && data.topic in [
+          'General Feedback',
+          'Preset Request',
+          'Bug Report',
+          'Privacy Inquiry'
+        ] &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+        data.status is string && data.status in ['open', 'resolved'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminMember(data, adminId) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        data.uid is string && data.uid == adminId && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteSeoConfig(data) {
+      return data.keys().hasAll([
+          'seoTitle',
+          'seoDescription',
+          'canonicalUrl',
+          'googleSiteVerification',
+          'allowIndexing',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'seoTitle',
+          'seoDescription',
+          'canonicalUrl',
+          'googleSiteVerification',
+          'allowIndexing',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.seoTitle is string && data.seoTitle.size() >= 5 && data.seoTitle.size() <= 80 &&
+        data.seoDescription is string && data.seoDescription.size() >= 20 && data.seoDescription.size() <= 200 &&
+        data.canonicalUrl is string && data.canonicalUrl.size() >= 8 && data.canonicalUrl.size() <= 250 &&
+        data.googleSiteVerification is string && data.googleSiteVerification.size() <= 120 &&
+        data.allowIndexing is bool &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        incoming().uid == request.auth.uid &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['defaultFormat', 'defaultQuality', 'displayName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalBytesSaved', 'totalImagesOptimized', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // Isolated PII Subcollection
+      match /private/{infoId} {
+        allow get: if isValidId(userId) && isValidId(infoId) && infoId == 'info' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isValidId(userId) &&
+          isValidId(infoId) &&
+          infoId == 'info' &&
+          isVerifiedOwner(userId) &&
+          isValidPrivateInfo(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(infoId) &&
+          infoId == 'info' &&
+          isVerifiedOwner(userId) &&
+          isValidPrivateInfo(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Custom Resize Presets
+      match /presets/{presetId} {
+        allow get: if isValidId(userId) && isValidId(presetId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(presetId) &&
+          isVerifiedOwner(userId) &&
+          isValidSavedPreset(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isValidId(userId) &&
+          isValidId(presetId) &&
+          isVerifiedOwner(userId) &&
+          isValidSavedPreset(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'width', 'height', 'format', 'quality', 'fitMode']);
+
+        allow delete: if isValidId(userId) && isValidId(presetId) && isVerifiedOwner(userId);
+      }
+
+      // Optimization History Metadata Log
+      match /history/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(entryId) &&
+          isVerifiedOwner(userId) &&
+          isValidOptimizationRecord(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId);
+      }
+
+      // User-Scoped Contact Inquiries (backward-compatible)
+      match /inquiries/{inquiryId} {
+        allow get: if isValidId(userId) && isValidId(inquiryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(inquiryId) &&
+          isVerifiedOwner(userId) &&
+          isValidUserInquiry(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Global Contact Inquiries Inbox (Owner & Admin)
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isValidId(inquiryId) &&
+        isVerifiedUser() &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'open' &&
+        !('adminNote' in incoming()) &&
+        isValidGlobalInquiry(incoming()) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(inquiryId) &&
+        isAdmin() &&
+        isValidGlobalInquiry(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().name == existing().name &&
+        incoming().topic == existing().topic &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote']);
+
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // Admin Role Directory
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(adminId) &&
+        isAdmin() &&
+        isValidAdminMember(incoming(), adminId) &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    // Public SEO Configuration (Admin-Writable Only)
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'seo';
+      allow list: if false;
+
+      allow create: if isValidId(configId) &&
+        configId == 'seo' &&
+        isAdmin() &&
+        isValidSiteSeoConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(configId) &&
+        configId == 'seo' &&
+        isAdmin() &&
+        isValidSiteSeoConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+  }
+}

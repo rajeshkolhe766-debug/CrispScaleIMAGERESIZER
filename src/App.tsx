@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { AboutPage } from './components/AboutPage';
+import { AccountModal } from './components/AccountModal';
+import { AdminPanel } from './components/AdminPanel';
 import { ContactPage } from './components/ContactPage';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroUpload } from './components/HeroUpload';
 import { LandingSections } from './components/LandingSections';
 import { ResizerWorkspace } from './components/ResizerWorkspace';
+import { useAuth } from './context/AuthContext';
+import { SavedPresetDoc } from './services/firestoreService';
 import { LoadedImage, PageRoute, SamplePhoto } from './types/image';
 import { loadImageFromFile, loadSampleImage } from './utils/imageProcessor';
 
 export default function App() {
+  const { authError, clearAuthError } = useAuth();
   const [route, setRoute] = useState<PageRoute>('home');
+  const [accountModalOpen, setAccountModalOpen] = useState<boolean>(false);
+  const [externalPreset, setExternalPreset] = useState<SavedPresetDoc | null>(null);
+
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof document !== 'undefined') {
       return document.documentElement.classList.contains('dark');
@@ -25,7 +34,6 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const loadedUrlRef = useRef<string | null>(null);
 
-  // Sync dark mode class on <html> and persist preference
   const toggleTheme = () => {
     setIsDark((prev) => {
       const next = !prev;
@@ -96,7 +104,6 @@ export default function App() {
     }
   };
 
-  // Support Ctrl+V / Cmd+V pasting of images anywhere on Home
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
@@ -142,7 +149,6 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-[#090D16] dark:text-slate-100">
-      {/* Hidden global file input */}
       <input
         ref={fileInputRef}
         type="file"
@@ -164,7 +170,27 @@ export default function App() {
         onToggleTheme={toggleTheme}
         onNavigate={handleNavigate}
         onTriggerUpload={handleTriggerUpload}
+        onOpenAccount={() => setAccountModalOpen(true)}
       />
+
+      {authError && (
+        <div
+          role="alert"
+          className="border-b border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
+        >
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+            <span>{authError}</span>
+            <button
+              type="button"
+              onClick={clearAuthError}
+              aria-label="Dismiss auth message"
+              className="rounded p-1 hover:bg-red-100 dark:hover:bg-red-900/40"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex-1">
         {route === 'home' && (
@@ -172,6 +198,8 @@ export default function App() {
             {loadedImage ? (
               <ResizerWorkspace
                 image={loadedImage}
+                externalPreset={externalPreset}
+                onConsumeExternalPreset={() => setExternalPreset(null)}
                 onReplaceImage={handleTriggerUpload}
                 onCloseWorkspace={() => replaceLoadedImage(null)}
               />
@@ -199,9 +227,26 @@ export default function App() {
         {route === 'contact' && (
           <ContactPage onBackHome={() => handleNavigate('home', 'home')} />
         )}
+
+        {route === 'admin' && (
+          <AdminPanel onBackHome={() => handleNavigate('home', 'home')} />
+        )}
       </div>
 
       <Footer onNavigate={handleNavigate} />
+
+      <AccountModal
+        isOpen={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+        onApplyPreset={
+          loadedImage
+            ? (preset) => {
+                setExternalPreset(preset);
+                setRoute('home');
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

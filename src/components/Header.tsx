@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { LogIn, Menu, Moon, Sun, User as UserIcon, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { PageRoute } from '../types/image';
 
 interface HeaderProps {
@@ -8,6 +9,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
   onNavigate: (route: PageRoute, sectionId?: string) => void;
   onTriggerUpload: () => void;
+  onOpenAccount: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -16,12 +18,23 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTheme,
   onNavigate,
   onTriggerUpload,
+  onOpenAccount,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { user, authReady, isAdmin, isSigningIn, signInWithGoogle } = useAuth();
 
   const handleLinkClick = (route: PageRoute, sectionId?: string) => {
     setMobileMenuOpen(false);
     onNavigate(route, sectionId);
+  };
+
+  const handleAuthAction = () => {
+    setMobileMenuOpen(false);
+    if (user) {
+      onOpenAccount();
+    } else {
+      void signInWithGoogle();
+    }
   };
 
   return (
@@ -121,10 +134,26 @@ export const Header: React.FC<HeaderProps> = ({
           >
             Contact
           </a>
+          {isAdmin && (
+            <a
+              href="#admin"
+              onClick={(e) => {
+                e.preventDefault();
+                handleLinkClick('admin');
+              }}
+              className={`whitespace-nowrap shrink-0 py-1 transition-colors hover:text-blue-600 hover:underline hover:underline-offset-8 dark:hover:text-blue-400 ${
+                currentRoute === 'admin'
+                  ? 'text-blue-600 font-semibold underline underline-offset-8 dark:text-blue-400'
+                  : ''
+              }`}
+            >
+              Admin
+            </a>
+          )}
         </nav>
 
-        {/* Zone 3: Theme Switch & Primary Action */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Zone 3: Theme Switch, Account, and Primary Action */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleTheme}
@@ -134,6 +163,29 @@ export const Header: React.FC<HeaderProps> = ({
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
+
+          {authReady && (
+            <button
+              type="button"
+              disabled={isSigningIn}
+              onClick={handleAuthAction}
+              className="hidden sm:inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 whitespace-nowrap shrink-0 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              {user ? (
+                <>
+                  <UserIcon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  <span className="max-w-[110px] truncate">
+                    {user.displayName?.split(' ')[0] || 'Account'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-4 w-4" />
+                  <span>{isSigningIn ? 'Signing in...' : 'Sign In'}</span>
+                </>
+              )}
+            </button>
+          )}
 
           <button
             type="button"
@@ -193,6 +245,34 @@ export const Header: React.FC<HeaderProps> = ({
             >
               Contact
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleLinkClick('admin')}
+                className="flex h-11 items-center rounded-lg px-3 text-left text-sm font-semibold text-blue-600 hover:bg-slate-100 dark:text-blue-400 dark:hover:bg-slate-900"
+              >
+                Admin Panel
+              </button>
+            )}
+            {authReady && (
+              <button
+                type="button"
+                onClick={handleAuthAction}
+                className="flex h-11 items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900"
+              >
+                {user ? (
+                  <>
+                    <UserIcon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    <span>Account ({user.displayName?.split(' ')[0] || 'Signed in'})</span>
+                  </>
+                ) : (
+                  <>
+                    <LogIn className="h-4 w-4" />
+                    <span>Sign In with Google</span>
+                  </>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

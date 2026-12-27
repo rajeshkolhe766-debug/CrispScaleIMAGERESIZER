@@ -1,0 +1,342 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII profile settings and optimization counters for an authenticated CrispScale user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown in the workspace.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "defaultFormat": {
+          "type": "string",
+          "description": "Preferred default export format.",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "defaultQuality": {
+          "type": "number",
+          "description": "Preferred default quality percentage (10 to 100)."
+        },
+        "totalBytesSaved": {
+          "type": "number",
+          "description": "Cumulative bytes saved across optimizations."
+        },
+        "totalImagesOptimized": {
+          "type": "number",
+          "description": "Cumulative count of images optimized."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "defaultFormat",
+        "defaultQuality",
+        "totalBytesSaved",
+        "totalImagesOptimized",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing the authenticated user's email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching parent user document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "SavedPreset": {
+      "title": "SavedPreset",
+      "description": "User-created custom resize, format, and quality preset.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the preset owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "User-defined preset name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "width": {
+          "type": "number",
+          "description": "Target pixel width (1 to 10000)."
+        },
+        "height": {
+          "type": "number",
+          "description": "Target pixel height (1 to 10000)."
+        },
+        "format": {
+          "type": "string",
+          "description": "Target MIME format.",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "quality": {
+          "type": "number",
+          "description": "Compression quality percentage (10 to 100)."
+        },
+        "fitMode": {
+          "type": "string",
+          "description": "Crop or stretch behavior.",
+          "enum": ["stretch", "crop"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "width",
+        "height",
+        "format",
+        "quality",
+        "fitMode",
+        "createdAt"
+      ]
+    },
+    "OptimizationRecord": {
+      "title": "OptimizationRecord",
+      "description": "Lightweight metadata log of a local browser image optimization (never stores image data).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "filename": {
+          "type": "string",
+          "description": "Sanitized source filename.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "originalWidth": { "type": "number" },
+        "originalHeight": { "type": "number" },
+        "outputWidth": { "type": "number" },
+        "outputHeight": { "type": "number" },
+        "originalSize": { "type": "number" },
+        "outputSize": { "type": "number" },
+        "outputFormat": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "filename",
+        "originalWidth",
+        "originalHeight",
+        "outputWidth",
+        "outputHeight",
+        "originalSize",
+        "outputSize",
+        "outputFormat",
+        "createdAt"
+      ]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Support or feature request submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "topic": {
+          "type": "string",
+          "enum": [
+            "General Feedback",
+            "Preset Request",
+            "Bug Report",
+            "Privacy Inquiry"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "resolved"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "topic", "message", "status", "createdAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Explicit admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "SiteSeoConfig": {
+      "title": "SiteSeoConfig",
+      "description": "Public SEO and Search Console metadata configured by admins.",
+      "type": "object",
+      "properties": {
+        "seoTitle": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 80
+        },
+        "seoDescription": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 200
+        },
+        "canonicalUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 250
+        },
+        "googleSiteVerification": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "allowIndexing": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "seoTitle",
+        "seoDescription",
+        "canonicalUrl",
+        "googleSiteVerification",
+        "allowIndexing",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User preferences and cumulative optimization metrics."
+    },
+    "/users/{userId}/private/{infoId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII subcollection storing user email."
+    },
+    "/users/{userId}/presets/{presetId}": {
+      "schema": { "$ref": "#/entities/SavedPreset" },
+      "description": "Custom resize presets saved by the user."
+    },
+    "/users/{userId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/OptimizationRecord" },
+      "description": "Metadata-only optimization log for signed-in user."
+    },
+    "/users/{userId}/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ContactInquiry" },
+      "description": "Contact inquiries submitted by signed-in user."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ContactInquiry" },
+      "description": "Global contact inquiries inbox for admin review."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Role-based admin directory."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteSeoConfig" },
+      "description": "Admin-managed SEO and Search Console verification configuration."
+    }
+  }
+}

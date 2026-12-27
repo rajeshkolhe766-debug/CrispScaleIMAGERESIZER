@@ -102,6 +102,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   Contact Us
                 </button>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin')}
+                  className="hover:text-slate-950 dark:hover:text-white"
+                >
+                  Admin Panel
+                </button>
+              </li>
             </ul>
           </div>
 

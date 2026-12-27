@@ -1,15 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookmarkPlus,
   CheckCircle2,
   Download,
   ImagePlus,
   Lock,
+  LogIn,
   MoveHorizontal,
   RotateCcw,
+  Trash2,
   Unlock,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { FORMAT_META, SOCIAL_PRESETS } from '../data/presets';
+import { SavedPresetDoc } from '../services/firestoreService';
 import {
   FitMode,
   LoadedImage,
@@ -27,15 +32,29 @@ import {
 
 interface ResizerWorkspaceProps {
   image: LoadedImage;
+  externalPreset: SavedPresetDoc | null;
+  onConsumeExternalPreset: () => void;
   onReplaceImage: () => void;
   onCloseWorkspace: () => void;
 }
 
 export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
   image,
+  externalPreset,
+  onConsumeExternalPreset,
   onReplaceImage,
   onCloseWorkspace,
 }) => {
+  const {
+    user,
+    profile,
+    savedPresets,
+    signInWithGoogle,
+    savePreset,
+    removePreset,
+    logOptimization,
+  } = useAuth();
+
   const [resizeMode, setResizeMode] = useState<ResizeMode>('pixels');
   const [width, setWidth] = useState<number>(image.originalWidth);
   const [height, setHeight] = useState<number>(image.originalHeight);
@@ -44,10 +63,17 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
   const [fitMode, setFitMode] = useState<FitMode>('stretch');
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
-  const [quality, setQuality] = useState<number>(85);
-  const [outputFormat, setOutputFormat] = useState<OutputFormat>(image.originalFormat);
+  const [quality, setQuality] = useState<number>(profile?.defaultQuality ?? 85);
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>(
+    profile?.defaultFormat ?? image.originalFormat
+  );
   const [viewMode, setViewMode] = useState<PreviewViewMode>('split');
   const [splitPosition, setSplitPosition] = useState<number>(50);
+
+  const [showSavePresetForm, setShowSavePresetForm] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [presetFeedback, setPresetFeedback] = useState<string | null>(null);
 
   const [result, setResult] = useState<ProcessedResult | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -69,14 +95,31 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
     setLockAspect(true);
     setFitMode('stretch');
     setActivePresetId(null);
-    setQuality(85);
-    setOutputFormat(image.originalFormat);
+    setQuality(profile?.defaultQuality ?? 85);
+    setOutputFormat(profile?.defaultFormat ?? image.originalFormat);
     setSplitPosition(50);
     setProcessError(null);
     setDownloadFeedback(null);
-  }, [image]);
+  }, [image, profile?.defaultFormat, profile?.defaultQuality]);
 
-  // Process image whenever dimensions, quality, format, or fitMode change (debounced lightly)
+  // Apply preset selected from AccountModal
+  useEffect(() => {
+    if (!externalPreset) return;
+    setResizeMode('pixels');
+    setActivePresetId(externalPreset.id);
+    setLockAspect(false);
+    setFitMode(externalPreset.fitMode);
+    setWidth(externalPreset.width);
+    setHeight(externalPreset.height);
+    setOutputFormat(externalPreset.format);
+    setQuality(externalPreset.quality);
+    setPercentage(
+      Math.max(1, Math.round((externalPreset.width / image.originalWidth) * 100))
+    );
+    onConsumeExternalPreset();
+  }, [externalPreset, image.originalWidth, onConsumeExternalPreset]);
+
+  // Process image whenever dimensions, quality, format, or fitMode change
   useEffect(() => {
     let cancelled = false;
     setIsProcessing(true);
@@ -122,7 +165,6 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
     };
   }, [image, width, height, quality, outputFormat, fitMode]);
 
-  // Cleanup generated object URL on unmount
   useEffect(() => {
     return () => {
       if (latestResultUrlRef.current) {
@@ -183,6 +225,46 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
     setPercentage(Math.max(1, Math.round((presetW / image.originalWidth) * 100)));
   };
 
+  const handleApplySavedPreset = (preset: SavedPresetDoc) => {
+    setResizeMode('pixels');
+    setActivePresetId(preset.id);
+    setLockAspect(false);
+    setFitMode(preset.fitMode);
+    setWidth(preset.width);
+    setHeight(preset.height);
+    setOutputFormat(preset.format);
+    setQuality(preset.quality);
+    setPercentage(Math.max(1, Math.round((preset.width / image.originalWidth) * 100)));
+  };
+
+  const handleSavePresetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!presetNameInput.trim()) return;
+    setSavingPreset(true);
+    setPresetFeedback(null);
+    try {
+      const created = await savePreset({
+        name: presetNameInput.trim(),
+        width,
+        height,
+        format: outputFormat,
+        quality,
+        fitMode,
+      });
+      setActivePresetId(created.id);
+      setPresetNameInput('');
+      setShowSavePresetForm(false);
+      setPresetFeedback(`Saved "${created.name}"`);
+      window.setTimeout(() => setPresetFeedback(null), 3000);
+    } catch (err) {
+      setProcessError(
+        err instanceof Error ? err.message : 'Could not save custom preset.'
+      );
+    } finally {
+      setSavingPreset(false);
+    }
+  };
+
   const handleReset = () => {
     setResizeMode('pixels');
     setWidth(image.originalWidth);
@@ -191,15 +273,20 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
     setLockAspect(true);
     setFitMode('stretch');
     setActivePresetId(null);
-    setQuality(85);
-    setOutputFormat(image.originalFormat);
+    setQuality(profile?.defaultQuality ?? 85);
+    setOutputFormat(profile?.defaultFormat ?? image.originalFormat);
     setSplitPosition(50);
     setDownloadFeedback(null);
   };
 
   const handleDownload = () => {
     if (!result) return;
-    const filename = buildDownloadFilename(image.name, result.width, result.height, result.format);
+    const filename = buildDownloadFilename(
+      image.name,
+      result.width,
+      result.height,
+      result.format
+    );
     const link = document.createElement('a');
     link.href = result.url;
     link.download = filename;
@@ -208,6 +295,21 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
     document.body.removeChild(link);
     setDownloadFeedback(`Saved ${filename}`);
     window.setTimeout(() => setDownloadFeedback(null), 3500);
+
+    if (user) {
+      void logOptimization({
+        filename: image.name,
+        originalWidth: image.originalWidth,
+        originalHeight: image.originalHeight,
+        outputWidth: result.width,
+        outputHeight: result.height,
+        originalSize: image.originalSize,
+        outputSize: result.size,
+        outputFormat: result.format,
+      }).catch((err) => {
+        console.error('Failed to log optimization metadata:', err);
+      });
+    }
   };
 
   const updateSplitFromPointer = (clientX: number) => {
@@ -336,7 +438,6 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
                     }}
                     className="checkerboard-bg relative flex h-[320px] sm:h-[420px] w-full select-none items-center justify-center overflow-hidden rounded-xl border border-slate-200 cursor-ew-resize touch-none dark:border-slate-800"
                   >
-                    {/* Optimized (Underlay Right) */}
                     {result && (
                       <img
                         src={result.url}
@@ -346,7 +447,6 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
                       />
                     )}
 
-                    {/* Original (Clipped Left) */}
                     <div
                       className="absolute inset-0 flex items-center justify-center overflow-hidden pointer-events-none"
                       style={{ clipPath: `inset(0 ${100 - splitPosition}% 0 0)` }}
@@ -359,7 +459,6 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
                       />
                     </div>
 
-                    {/* Vertical Divider Handle */}
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_8px_rgba(15,23,42,0.45)]"
@@ -370,7 +469,6 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
                       </div>
                     </div>
 
-                    {/* High-Contrast Edge Labels */}
                     <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-slate-950/75 px-2.5 py-1 font-mono text-[11px] font-medium text-white backdrop-blur-sm tabular-nums">
                       Before · {formatBytes(image.originalSize)}
                     </div>
@@ -381,7 +479,6 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
                     )}
                   </div>
 
-                  {/* Keyboard-accessible split slider */}
                   <div className="mt-3 flex items-center gap-3">
                     <label
                       htmlFor="split-range"
@@ -437,7 +534,9 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
                         Optimized ({FORMAT_META[outputFormat].label})
                       </span>
                       <span className="font-mono tabular-nums">
-                        {result ? `${result.width}×${result.height} · ${formatBytes(result.size)}` : '—'}
+                        {result
+                          ? `${result.width}×${result.height} · ${formatBytes(result.size)}`
+                          : '—'}
                       </span>
                     </div>
                   </div>
@@ -467,7 +566,7 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
               )}
             </div>
 
-            {/* Clean Output Metrics Summary Row */}
+            {/* Output Metrics Summary Row */}
             <div className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">
               <div>
                 <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -674,18 +773,108 @@ export const ResizerWorkspace: React.FC<ResizerWorkspaceProps> = ({
               )}
             </div>
 
-            {/* 2. Social Media & Web Presets */}
+            {/* 2. Social Media & Custom Saved Presets */}
             <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Social &amp; Display Presets
                 </h3>
-                {activePresetId && (
-                  <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                    Center-cropped
-                  </span>
+
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowSavePresetForm((prev) => !prev)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    <BookmarkPlus className="h-3.5 w-3.5" />
+                    <span>Save Current</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void signInWithGoogle()}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>Sign in to save presets</span>
+                  </button>
                 )}
               </div>
+
+              {showSavePresetForm && user && (
+                <form
+                  onSubmit={handleSavePresetSubmit}
+                  className="mt-2.5 flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/50 p-2 dark:border-blue-900/60 dark:bg-blue-950/30"
+                >
+                  <input
+                    type="text"
+                    maxLength={60}
+                    required
+                    value={presetNameInput}
+                    onChange={(e) => setPresetNameInput(e.target.value)}
+                    placeholder="Preset name (e.g. Blog Cover)"
+                    className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-950 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingPreset || !presetNameInput.trim()}
+                    className="h-8 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {savingPreset ? 'Saving...' : 'Save'}
+                  </button>
+                </form>
+              )}
+
+              {presetFeedback && (
+                <p className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  {presetFeedback}
+                </p>
+              )}
+
+              {/* User's Saved Cloud Presets */}
+              {user && savedPresets.length > 0 && (
+                <div className="mt-3">
+                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Your Saved Presets
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-2">
+                    {savedPresets.map((preset) => {
+                      const isActive = activePresetId === preset.id;
+                      return (
+                        <div
+                          key={preset.id}
+                          className={`flex items-center justify-between gap-1 rounded-lg border px-2.5 py-1.5 ${
+                            isActive
+                              ? 'border-blue-600 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/50'
+                              : 'border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/40'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleApplySavedPreset(preset)}
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <div className="truncate text-[11px] font-semibold text-slate-900 dark:text-white">
+                              {preset.name}
+                            </div>
+                            <div className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                              {preset.width}×{preset.height} · {FORMAT_META[preset.format].label}
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete preset ${preset.name}`}
+                            onClick={() => void removePreset(preset.id)}
+                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="mt-2.5 grid grid-cols-3 gap-2">
                 {SOCIAL_PRESETS.map((preset) => {
