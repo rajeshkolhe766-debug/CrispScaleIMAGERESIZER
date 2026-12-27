@@ -1,3 +1,6 @@
+import sampleStudioImg from '../assets/images/sample_architectural_studio_1798126762740.jpg';
+import sampleCeramicImg from '../assets/images/sample_artisan_ceramic_1798126763117.jpg';
+import sampleAlpineImg from '../assets/images/sample_alpine_landscape_1798126763154.jpg';
 import { OutputFormat, SamplePhoto, SocialPreset } from '../types/image';
 
 export const FORMAT_META: Record<
@@ -44,21 +47,21 @@ export const SAMPLE_PHOTOS: SamplePhoto[] = [
     id: 'studio',
     title: 'Minimalist Daylight Studio',
     category: 'Architecture',
-    src: '/src/assets/images/sample_architectural_studio_1798126762740.jpg',
+    src: sampleStudioImg,
     filename: 'architectural-studio.jpg',
   },
   {
     id: 'ceramic',
     title: 'Matte Ceramic Carafe',
     category: 'Product Photography',
-    src: '/src/assets/images/sample_artisan_ceramic_1798126763117.jpg',
+    src: sampleCeramicImg,
     filename: 'artisan-ceramic-carafe.jpg',
   },
   {
     id: 'alpine',
     title: 'Alpine Ridge at Golden Hour',
     category: 'Landscape',
-    src: '/src/assets/images/sample_alpine_landscape_1798126763154.jpg',
+    src: sampleAlpineImg,
     filename: 'alpine-golden-hour.jpg',
   },
 ];

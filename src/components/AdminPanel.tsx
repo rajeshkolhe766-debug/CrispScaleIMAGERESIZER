@@ -602,7 +602,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
 
                 <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
                   <a
-                    href="/sitemap.xml"
+                    href="./sitemap.xml"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -611,7 +611,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
                     <span>View sitemap.xml</span>
                   </a>
                   <a
-                    href="/sitemap.txt"
+                    href="./sitemap.txt"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -620,7 +620,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
                     <span>View sitemap.txt</span>
                   </a>
                   <a
-                    href="/robots.txt"
+                    href="./robots.txt"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
